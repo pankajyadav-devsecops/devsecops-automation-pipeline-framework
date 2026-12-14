@@ -1,0 +1,50 @@
+parameters:
+  - name: environment
+    type: string
+    default: dev
+    values:
+      - dev
+      - uat
+      - prod
+  - name: workingDirectory
+    type: string
+    default: environments/dev
+  - name: serviceConnection
+    type: string
+    default: azure-oidc-federated
+  - name: monthlyCostLimitUsd
+    type: number
+    default: 500
+
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - template: ../stages/validate/terraform-validate.yml
+    parameters:
+      workingDirectory: ${{ parameters.workingDirectory }}
+
+  - template: ../stages/security-scan/iac-sast-scan.yml
+    parameters:
+      workingDirectory: ${{ parameters.workingDirectory }}
+
+  - template: ../stages/cost-estimation/infracost-pr-comment.yml
+    parameters:
+      workingDirectory: ${{ parameters.workingDirectory }}
+      monthlyCostLimitUsd: ${{ parameters.monthlyCostLimitUsd }}
+
+  - template: ../stages/apply/terraform-apply-gated.yml
+    parameters:
+      environment: ${{ parameters.environment }}
+      workingDirectory: ${{ parameters.workingDirectory }}
+      serviceConnection: ${{ parameters.serviceConnection }}

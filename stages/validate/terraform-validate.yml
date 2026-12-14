@@ -1,0 +1,29 @@
+parameters:
+  - name: workingDirectory
+    type: string
+
+stages:
+  - stage: Validate
+    displayName: "Stage 1: IaC Validation & Lint"
+    jobs:
+      - job: TerraformValidate
+        displayName: "Terraform fmt, validate & TFLint"
+        steps:
+          - checkout: self
+          - task: TerraformInstaller@1
+            displayName: "Install Terraform"
+            inputs:
+              terraformVersion: "1.8.5"
+          - bash: |
+              set -euo pipefail
+              terraform fmt -check -recursive
+              cd "${{ parameters.workingDirectory }}"
+              terraform init -backend=false
+              terraform validate
+            displayName: "Run Terraform Format & Validate"
+          - bash: |
+              set -euo pipefail
+              curl -s https://raw.githubusercontent.com/terraform-linters/tflint/master/install_linux.sh | bash
+              tflint --init
+              tflint --chdir="${{ parameters.workingDirectory }}"
+            displayName: "Run TFLint"

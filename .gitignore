@@ -1,0 +1,13 @@
+**/.terraform/*
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+!*.tfvars.example
+infracost-report.json
+sarif-results/
+__pycache__/
+*.pyc
+.vscode/
+.DS_Store

@@ -1,0 +1,29 @@
+parameters:
+  - name: workingDirectory
+    type: string
+  - name: monthlyCostLimitUsd
+    type: number
+    default: 500
+
+stages:
+  - stage: CostEstimation
+    displayName: "Stage 3: FinOps Cost Estimation"
+    dependsOn: SecurityScan
+    jobs:
+      - job: InfracostGate
+        displayName: "Infracost Breakdown & Budget Gate"
+        steps:
+          - checkout: self
+          - bash: |
+              set -euo pipefail
+              curl -fsSL https://raw.githubusercontent.com/infracost/infracost/master/scripts/install.sh | sh
+              infracost breakdown --path "${{ parameters.workingDirectory }}" --format json --out-file infracost-report.json
+              python3 scripts/evaluate_policy_gate.py \
+                --infracost-report infracost-report.json \
+                --max-monthly-delta ${{ parameters.monthlyCostLimitUsd }}
+            env:
+              INFRACOST_API_KEY: $(INFRACOST_API_KEY)
+            displayName: "Evaluate Estimated Monthly Cost"
+          - publish: infracost-report.json
+            artifact: infracost-report
+            displayName: "Publish Infracost Report"

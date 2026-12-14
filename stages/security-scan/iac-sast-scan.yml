@@ -1,0 +1,27 @@
+parameters:
+  - name: workingDirectory
+    type: string
+
+stages:
+  - stage: SecurityScan
+    displayName: "Stage 2: Shift-Left Security & Secrets Scan"
+    dependsOn: Validate
+    jobs:
+      - job: IaCSecurityScan
+        displayName: "Checkov, Trivy & Gitleaks"
+        steps:
+          - checkout: self
+            fetchDepth: 0
+          - bash: |
+              set -euo pipefail
+              pip install --quiet checkov
+              checkov -d "${{ parameters.workingDirectory }}" --framework terraform --compact --output cli --output sarif --output-file-path .
+            displayName: "Run Checkov Policy Scan"
+          - bash: |
+              set -euo pipefail
+              docker run --rm -v "$(pwd):/workspace" aquasec/trivy:latest config /workspace/${{ parameters.workingDirectory }} --severity HIGH,CRITICAL --exit-code 1 --format json -o /workspace/trivy-results.json
+            displayName: "Run Trivy IaC Misconfiguration Scan"
+          - bash: |
+              set -euo pipefail
+              docker run --rm -v "$(pwd):/repo" zricethezav/gitleaks:latest detect --source=/repo --no-git --verbose
+            displayName: "Run Gitleaks Secret Detection"
